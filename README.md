@@ -213,6 +213,26 @@ Checkpoints are saved as `<run_name>_best.pt` and `<run_name>_last.pt` under `ar
 uv run tensorboard --logdir artifacts/tensorboard
 ```
 
+### Test-split evaluation and flight visualization
+
+Embed every test pair with one or more frozen-backbone checkpoints (attention pooling, projection heads, or SALAD) and print mean Recall@1/@5 over both directions. DINOv3 runs once per batch and every head reuses its features. The script loads DINOv3 from the local torch hub cache, so run `torch.hub.load("facebookresearch/dinov3", ...)` once first if `~/.cache/torch/hub/facebookresearch_dinov3_main` is missing. It takes about 10 minutes on an M-series MacBook:
+
+```bash
+uv run python scripts/embed_test_split.py \
+  artifacts/checkpoints/dinov3_vits16_frozen_regional49_patch_attention_identity_NO_MLP_hard0_b256_best.pt \
+  artifacts/checkpoints/dinov3_vits16_salad_k16_d16_t128_hard0_b256_best.pt
+```
+
+Each checkpoint writes `artifacts/traverse/embeddings_<checkpoint>.pt`. Plot a simulated drone flight through the largest connected region of test tiles. Summer tiles along the route are the queries, the whole winter test set is the database, and the frozen DINOv3 CLS cache from `scripts/extract_features.py` is the baseline. The map is a mosaic of the SeasoNet tiles themselves, so no map service is needed:
+
+```bash
+uv run python scripts/plot_traverse.py \
+  artifacts/traverse/embeddings_dinov3_vits16_frozen_regional49_patch_attention_identity_NO_MLP_hard0_b256_best.pt \
+  --gif
+```
+
+This writes to `figures/traverse/`: `traverse_route` (summer route vs. each model's top-1 winter match), `traverse_similarity` (AnyLoc-style similarity of one query to every winter tile on the route), and `traverse_flight.gif` (an animated version for slides). Use `--waypoints` to change the route length, `--query-step` to pick the query in the similarity plot, and `--label` to rename the trained model. The outputs are git-ignored because they are large.
+
 ## Data
 
 We use the [SeasoNet](https://zenodo.org/records/6979994) dataset (Sentinel-2 tiles over Germany). Download these files from Zenodo:
