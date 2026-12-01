@@ -19,3 +19,6 @@ wandb/
 
 # OS
 .DS_Store
+
+# Generated report figures (recreate with scripts/plot_traverse.py)
+figures/traverse/
