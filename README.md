@@ -1,10 +1,45 @@
-# Season Agnostic Geolocation Embeddings
+# SAGE: Season-Agnostic Geolocation Embeddings for UAV Localization
 
-We train foundation models to represent the same place (aerial view), different times as similar embeddings. We use contrastive learning with adversarial training to push similar locations closer despite seasonal differences which helps the model understand the place not season. We call these embeddings Season Agnostic Geolocation Embeddings (SAGE).
+Wynnson Zheng, Erik Larson. CS 4644/7643 Deep Learning, Georgia Tech, Fall 2026.
+
+**[Read the final report (PDF)](docs/SAGE_final_report.pdf)**
+
+![Simulated drone flight over held-out test tiles in Bavaria](docs/flight_route.png)
+
+*A simulated 52 km drone flight over held-out test tiles in Bavaria. Left: the summer query images along the route. Middle: frozen DINOv3 places 0 of 37 queries within 1 km. Right: our 49-region attention pooling residuals place all 37 on the correct tile.*
+
+## Summary
+
+GPS jamming and spoofing make drones that can localize without GPS more important. One approach is visual place recognition (VPR). The drone matches its camera image against a database of satellite tiles. This breaks when the seasons differ. A drone flying in winter has trouble matching a summer map.
+
+We learn embeddings that stay the same across seasons. We train on [SeasoNet](https://zenodo.org/records/6979994), Sentinel-2 tiles over Germany in summer and snow. The backbone is a frozen DINOv3 ViT-S/16. We train with a contrastive (InfoNCE) loss that pulls summer and winter images of the same place together.
+
+Our method, **attention pooling residuals**, pools DINOv3 patch tokens into regional descriptors. It adds them to the CLS token through a learned residual: `z = L2Norm(CLS + γ · z_regional)`. The backbone stays frozen, so features can be cached and training takes minutes on a MacBook.
+
+### Results
+
+Mean Recall@1/@5 over both directions (summer to winter and winter to summer) on our geographic test split of 14,458 locations. The split shares no pixels with training.
+
+| Method | Backbone | Recall@1 (%) | Recall@5 (%) |
+|---|---|---|---|
+| No training | DINOv3 ViT-S/16, frozen | 6.8 | 11.9 |
+| MLP projection head | DINOv3, frozen | 75.6 | 90.2 |
+| SALAD (16 bins + dustbin) | DINOv3, frozen | 98.2 | 99.5 |
+| LoRA (layers 11, 12) | DINOv3 w/ LoRA | 98.7 | 99.6 |
+| **Attention pooling residuals (49 regions)** | DINOv3, frozen | **98.8** | **99.7** |
+
+Takeaways:
+
+- The CLS token is the bottleneck. An MLP head on it plateaus around 75%, even with more hard negatives and larger batches.
+- Local structure survives snow. Field edges, roads, rivers and forest boundaries stay put while color and texture change.
+- More regions helped more than an MLP. 49 regions reach 98.8%, while 4 regions with an MLP reach 94.2%.
+
+Limitations: queries are satellite tiles aligned with the database, not real drone images. We only test summer and snow in Germany, and each configuration was trained once with one seed. See the report for the full ablations, saliency maps and failure analysis.
 
 ## Repository layout
 
 ```
+docs/                   Final report PDF and README figure
 notebooks/              Jupyter notebooks, numbered in the order they should be run
 src/preprocessing/      Reusable data cleaning, normalization, and spatial helpers
 src/models/             Model loading and image-to-embedding helpers
