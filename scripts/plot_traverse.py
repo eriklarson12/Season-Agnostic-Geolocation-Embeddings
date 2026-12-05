@@ -37,7 +37,7 @@ NEIGHBOR_KM = 1.3
 ROUTE_STEP_KM = 1.75
 CORRECT_KM = 1.0
 NEAR_KM = 2.0
-COLORS = {"correct": "#2ca02c", "near": "#ffbf00", "wrong": "#d62728"}
+COLORS = {"correct": "#e000ff", "near": "#ffbf00", "wrong": "#d62728"}
 
 
 def parse_args() -> argparse.Namespace:
@@ -220,13 +220,14 @@ def plot_route_figure(args, meta, bounds, lat0, lon0, region_xy, route_xy, all_x
         retrieved = all_xy[result["best"]]
         for status, color in COLORS.items():
             mask = result["status"] == status
-            ax.scatter(*retrieved[mask].T, s=28, color=color, edgecolor="white", linewidth=0.5, zorder=3)
+            ax.scatter(*retrieved[mask].T, s=40, color=color, edgecolor="black", linewidth=0.8, zorder=3)
         off_map = np.sum(result["errors"] > 30)
         hits = np.mean(result["status"] == "correct") * 100
         subtitle = f"{hits:.0f}% within 1 km" + (f", {off_map} land >30 km away (off map)" if off_map else "")
         style_map(ax, region_xy, f"{name}: top-1 from winter map\n{subtitle}")
 
     legend = [
+        Line2D([], [], marker="o", ls="", color="white", markeredgecolor="black", label="flight start"),
         Line2D([], [], marker="o", ls="", color=COLORS["correct"], label="< 1 km (correct tile)"),
         Line2D([], [], marker="o", ls="", color=COLORS["near"], label="1-2 km (neighbouring tile)"),
         Line2D([], [], marker="o", ls="", color=COLORS["wrong"], label="> 2 km (wrong place)"),
